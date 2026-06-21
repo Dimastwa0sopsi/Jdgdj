@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>❤️ Лайкер</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            background: #0d0f17;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Inter', sans-serif;
+            color: #fff;
+        }
+
+        .card {
+            background: #181e2b;
+            padding: 60px 50px;
+            border-radius: 60px;
+            box-shadow: 0 0 40px rgba(59, 130, 246, 0.2);
+            border: 1px solid #2d3a5e;
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #eef2ff;
+        }
+
+        .sub {
+            color: #7e8ba3;
+            font-size: 0.9rem;
+            margin-bottom: 32px;
+        }
+
+        .like-btn {
+            background: none;
+            border: none;
+            font-size: 80px;
+            cursor: pointer;
+            transition: 0.15s ease;
+            filter: grayscale(1);
+            opacity: 0.4;
+            user-select: none;
+        }
+
+        .like-btn.liked {
+            filter: grayscale(0);
+            opacity: 1;
+            transform: scale(1.05);
+        }
+
+        .like-btn:active {
+            transform: scale(0.85);
+        }
+
+        .count {
+            font-size: 3rem;
+            font-weight: 800;
+            color: #3b82f6;
+            margin-top: 16px;
+            text-shadow: 0 0 16px #3b82f660;
+        }
+
+        .count-label {
+            font-size: 0.8rem;
+            color: #7e8ba3;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .status {
+            margin-top: 24px;
+            font-size: 0.8rem;
+            color: #4a5a7a;
+            background: #0d0f17;
+            padding: 10px 16px;
+            border-radius: 40px;
+            border: 1px solid #1e293b;
+        }
+
+        .status.online {
+            color: #4ade80;
+            border-color: #4ade8044;
+        }
+
+        .footer {
+            margin-top: 20px;
+            font-size: 0.7rem;
+            color: #3a4a6a;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>❤️ Лайкер</h1>
+    <p class="sub">Нажми, если я тебе нравлюсь</p>
+
+    <button class="like-btn" id="likeBtn">❤️</button>
+
+    <div class="count" id="likeCount">0</div>
+    <div class="count-label">всего лайков</div>
+
+    <div class="status" id="status">⏳ подключение...</div>
+    <div class="footer">сделано для Аси ❤️</div>
+</div>
+
+<!-- ===== ПОДКЛЮЧАЕМ SUPABASE ===== -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+    // =====================================
+    // 1. КОНФИГ (ТВОИ ДАННЫЕ)
+    // =====================================
+    const SUPABASE_URL = "https://sqkvmcxjklsgi usaa fx.supabase.co".replace(/\s/g, '');
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNxa3ZtY3hramNsc2dpdXNhYWZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE5OTAwNTUsImV4cCI6MjA5NzU2NjA1NX0._VGBtqypUygk1CdpGeYvgzD0OfGtRatXehEXwDa2v3A";
+
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // =====================================
+    // 2. DOM-ЭЛЕМЕНТЫ
+    // =====================================
+    const likeBtn = document.getElementById('likeBtn');
+    const likeCountEl = document.getElementById('likeCount');
+    const statusEl = document.getElementById('status');
+
+    // =====================================
+    // 3. ЗАГРУЗКА ТЕКУЩЕГО ЧИСЛА ЛАЙКОВ
+    // =====================================
+    async function loadLikes() {
+        try {
+            const { data, error } = await supabase
+                .from('likes')
+                .select('count')
+                .eq('id', 1)
+                .single();
+
+            if (error) throw error;
+
+            if (data) {
+                likeCountEl.textContent = data.count;
+                statusEl.textContent = '✅ база подключена';
+                statusEl.className = 'status online';
+            } else {
+                await supabase.from('likes').insert([{ id: 1, count: 0 }]);
+                likeCountEl.textContent = '0';
+            }
+        } catch (err) {
+            console.error('Ошибка загрузки:', err);
+            statusEl.textContent = '⚠️ ошибка загрузки';
+            statusEl.className = 'status';
+        }
+    }
+
+    // =====================================
+    // 4. ОБНОВЛЕНИЕ ЛАЙКА
+    // =====================================
+    async function incrementLike() {
+        likeBtn.classList.add('liked');
+
+        try {
+            const { data, error } = await supabase
+                .from('likes')
+                .select('count')
+                .eq('id', 1)
+                .single();
+
+            if (error) throw error;
+
+            const newCount = (data?.count || 0) + 1;
+
+            const { error: updateError } = await supabase
+                .from('likes')
+                .update({ count: newCount })
+                .eq('id', 1);
+
+            if (updateError) throw updateError;
+
+            likeCountEl.textContent = newCount;
+            statusEl.textContent = '✅ лайк сохранён';
+            statusEl.className = 'status online';
+
+        } catch (err) {
+            console.error('Ошибка обновления:', err);
+            statusEl.textContent = '⚠️ ошибка сохранения';
+            statusEl.className = 'status';
+        }
+    }
+
+    // =====================================
+    // 5. СОБЫТИЯ
+    // =====================================
+    likeBtn.addEventListener('click', incrementLike);
+
+    // =====================================
+    // 6. ЗАПУСК
+    // =====================================
+    loadLikes();
+</script>
+
+</body>
+</html>
